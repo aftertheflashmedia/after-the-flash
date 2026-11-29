@@ -4,12 +4,13 @@ import { useEffect, useRef, useState } from 'react'
 import { albums } from '@/lib/albums'
 import AlbumCard from './AlbumCard'
 
-// Portrait/landscape alternation per row creates natural visual rhythm
+// Two albums per row. Event work first (engagement, wedding, graduation),
+// then the real estate albums below.
 const DISPLAY_ORDER = [
   'engagement',    'courthouse-gardens',
-  'vulcans-knee',  'forest-haven',
-  'wedding',       'graduation',
-  'location-1',    'reception',
+  'wedding',       'reception',
+  'graduation',    'vulcans-knee',
+  'forest-haven',  'location-1',
 ]
 
 const visible = albums.filter(a => !a.hidden)
