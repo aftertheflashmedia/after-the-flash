@@ -94,7 +94,9 @@ export const albums: Album[] = [
     photos: [
       '/photos/grad/edited/PRT06260.webp',
       '/photos/grad/edited/PRT06273.webp',
+      '/photos/grad/edited/PRT06284.webp',
       '/photos/grad/edited/PRT06291.webp',
+      '/photos/grad/edited/PRT06293.webp',
       '/photos/grad/edited/PRT06362.webp',
       '/photos/grad/edited/PRT06423.webp',
       '/photos/grad/edited/PRT06472.webp',
@@ -104,7 +106,7 @@ export const albums: Album[] = [
       '/photos/grad/edited/IMG_2256.webp',
     ],
     cls: 'tall w-5',
-    count: 10,
+    count: 12,
     aspectRatio: 0.8,
   },
   {
