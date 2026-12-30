@@ -45,7 +45,7 @@ export default function BoardEditor(props: { board: Board; todos: Todo[]; links:
   async function run<T extends R>(p: Promise<T>): Promise<T | null> {
     try {
       const r = await p
-      if (!r.ok) { setErr(`Couldn't save: ${r.error}`); return null }
+      if (!r.ok) { setErr(r.error.startsWith('Saved') ? r.error : `Couldn't save: ${r.error}`); return null }
       setErr(''); setSaved(true); setTimeout(() => setSaved(false), 1500)
       return r
     } catch { setErr("Couldn't save. Check your connection and try again."); return null }
