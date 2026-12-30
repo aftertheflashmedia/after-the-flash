@@ -1,9 +1,9 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import * as A from '../actions'
-import { countdown, fmtDate } from '@/lib/boards/format'
+import { countdown, dateInText, dueLabel, fmtDate } from '@/lib/boards/format'
 import { PAYMENTS, PAYMENT_LABEL, STATUSES, STATUS_LABEL, type Board, type Inspo, type LinkRow, type Milestone, type Todo } from '@/lib/boards/types'
 
 type R = { ok: true } | { ok: false; error: string }
@@ -24,10 +24,21 @@ function Confirm({ label, onYes }: { label: string; onYes: () => void }) {
   )
 }
 
-function Text({ value, onSave, multi, ...rest }: { value: string; onSave: (v: string) => void; multi?: boolean } & Record<string, unknown>) {
+// `wrap` is a one-line value that wraps onto more lines instead of being cut off.
+function Text({ value, onSave, multi, wrap, ...rest }: { value: string; onSave: (v: string) => void; multi?: boolean; wrap?: boolean } & Record<string, unknown>) {
   const [v, setV] = useState(value)
+  const box = useRef<HTMLTextAreaElement>(null)
+  useLayoutEffect(() => {
+    const el = box.current
+    if (!el) return
+    const fit = () => { el.style.height = 'auto'; el.style.height = `${el.scrollHeight + 2}px` }
+    fit()
+    window.addEventListener('resize', fit)
+    return () => window.removeEventListener('resize', fit)
+  }, [v])
   const done = () => { if (v !== value) onSave(v) }
   const common = { value: v, onChange: (e: React.ChangeEvent<HTMLInputElement & HTMLTextAreaElement>) => setV(e.target.value), onBlur: done, ...rest }
+  if (wrap) return <textarea ref={box} rows={1} {...common} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } }} />
   return multi ? <textarea rows={3} {...common} /> : <input {...common} />
 }
 
@@ -111,6 +122,7 @@ export default function BoardEditor(props: { board: Board; todos: Todo[]; links:
   }
 
   const open = todos.filter((t) => !t.done).length
+  const stepDue = dateInText(b.next_step)
   return (
     <article className="bd-board">
       <div className="bd-toast" aria-live="polite">{err ? <span className="bd-err">{err}</span> : saved ? <span>Saved</span> : null}</div>
@@ -124,15 +136,15 @@ export default function BoardEditor(props: { board: Board; todos: Todo[]; links:
         </div>
         <div className="bd-fields">
           <label>Shoot<Text value={b.shoot_type} onSave={(v) => setField('shoot_type', v)} /></label>
-          <label>Date<input type="date" value={b.shoot_date ?? ''} onChange={(e) => setField('shoot_date', e.target.value || null)} /></label>
-          <label>Location<Text value={b.location} onSave={(v) => setField('location', v)} /></label>
+          <label>Shoot date{b.shoot_date ? ` · ${countdown(b.shoot_date).toLowerCase()}` : ''}<input type="date" value={b.shoot_date ?? ''} onChange={(e) => setField('shoot_date', e.target.value || null)} /></label>
+          <label className="bd-wide">Location<Text wrap value={b.location} onSave={(v) => setField('location', v)} /></label>
         </div>
       </header>
 
       <section className="bd-hero">
         <div>
           <h2>Next step</h2>
-          {b.shoot_date && <span>{countdown(b.shoot_date)}</span>}
+          {stepDue && <span>{dueLabel(stepDue)}</span>}
         </div>
         <Text multi value={b.next_step} placeholder="The one biggest thing" aria-label="Next step" onSave={(v) => setField('next_step', v)} />
       </section>
@@ -146,7 +158,7 @@ export default function BoardEditor(props: { board: Board; todos: Todo[]; links:
             {todos.map((t, i) => (
               <li key={t.id} className="bd-todo">
                 <input type="checkbox" checked={t.done} aria-label="Done" onChange={(e) => patchTodo(t.id, { done: e.target.checked })} />
-                <Text className={t.done ? 'bd-done' : ''} value={t.text} aria-label="To do" onSave={(v) => patchTodo(t.id, { text: v })} />
+                <Text wrap className={t.done ? 'bd-done' : ''} value={t.text} aria-label="To do" onSave={(v) => patchTodo(t.id, { text: v })} />
                 {openTodo !== t.id && t.due_on && <span className="bd-when">Due {fmtDate(t.due_on).replace(/, \d{4}$/, '')}</span>}
               {openTodo !== t.id && t.remind_on && <span className="bd-when">Remind {fmtDate(t.remind_on).replace(/, \d{4}$/, '')}</span>}
               <button type="button" className="bd-x" aria-label="Dates and options" aria-expanded={openTodo === t.id} onClick={() => setOpenTodo(openTodo === t.id ? '' : t.id)}>•••</button>
