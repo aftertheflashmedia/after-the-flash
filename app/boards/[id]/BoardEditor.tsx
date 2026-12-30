@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import * as A from '../actions'
-import { fmtDate } from '@/lib/boards/format'
+import { countdown, fmtDate } from '@/lib/boards/format'
 import { PAYMENTS, PAYMENT_LABEL, STATUSES, STATUS_LABEL, type Board, type Inspo, type LinkRow, type Milestone, type Todo } from '@/lib/boards/types'
 
 type R = { ok: true } | { ok: false; error: string }
@@ -60,6 +60,7 @@ export default function BoardEditor(props: { board: Board; todos: Todo[]; links:
     const r = await run(A.addTodo(b.id, text, todos.length)); if (!r || !('id' in r)) return
     setTodos([...todos, { id: r.id, board_id: b.id, text, done: false, position: todos.length, due_on: null, remind_on: null }]); setNewTodo('')
   }
+  const [openTodo, setOpenTodo] = useState('')
   const patchTodo = (id: string, p: Partial<Todo>) => { setTodos((t) => t.map((x) => (x.id === id ? { ...x, ...p } : x))); void run(A.updateTodo(id, p)) }
   const move = (i: number, d: number) => {
     const n = [...todos]; const j = i + d; if (j < 0 || j >= n.length) return
@@ -114,136 +115,145 @@ export default function BoardEditor(props: { board: Board; todos: Todo[]; links:
     <article className="bd-board">
       <div className="bd-toast" aria-live="polite">{err ? <span className="bd-err">{err}</span> : saved ? <span>Saved</span> : null}</div>
 
-      <header className="bd-top">
-        <Text className="bd-title" value={b.client} aria-label="Client" onSave={(v) => v.trim() ? setField('client', v) : setErr('A board needs a name')} />
+      <header className="bd-panel bd-top">
+        <div className="bd-top-row">
+          <Text className="bd-title" value={b.client} aria-label="Client" onSave={(v) => v.trim() ? setField('client', v) : setErr('A board needs a name')} />
+          <select aria-label="Status" className="bd-pill" data-status={b.status} value={b.status} onChange={(e) => setField('status', e.target.value as Board['status'])}>
+            {STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
+          </select>
+        </div>
         <div className="bd-fields">
           <label>Shoot<Text value={b.shoot_type} onSave={(v) => setField('shoot_type', v)} /></label>
           <label>Date<input type="date" value={b.shoot_date ?? ''} onChange={(e) => setField('shoot_date', e.target.value || null)} /></label>
           <label>Location<Text value={b.location} onSave={(v) => setField('location', v)} /></label>
-          <label>Status
-            <select value={b.status} onChange={(e) => setField('status', e.target.value as Board['status'])}>
-              {STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
-            </select>
-          </label>
         </div>
       </header>
 
-      <section className="bd-next-step">
-        <h2 className="bd-h2">Next step</h2>
-        <Text multi value={b.next_step} placeholder="The one biggest thing" onSave={(v) => setField('next_step', v)} />
-      </section>
-
-      <section>
-        <h2 className="bd-h2">Dates</h2>
-        <ul className="bd-list">
-          {ms.map((m) => (
-            <li key={m.id}>
-              <label className="bd-check"><input type="checkbox" checked={m.done} onChange={(e) => { setMs(ms.map((x) => x.id === m.id ? { ...x, done: e.target.checked } : x)); void run(A.updateMilestone(m.id, { done: e.target.checked })) }} />
-                <span className={m.done ? 'bd-done' : ''}>{m.label}</span></label>
-              <span className="bd-meta">{fmtDate(m.on_date)}</span>
-              <Confirm label="Delete" onYes={() => { setMs(ms.filter((x) => x.id !== m.id)); void run(A.deleteMilestone(m.id)) }} />
-            </li>
-          ))}
-        </ul>
-        <div className="bd-row">
-          <input value={mLabel} onChange={(e) => setMLabel(e.target.value)} placeholder="Shoot, edit due, delivery…" />
-          <input type="date" value={mDate} onChange={(e) => setMDate(e.target.value)} />
-          <button onClick={addMs} disabled={!mLabel.trim() || !mDate}>Add</button>
+      <section className="bd-hero">
+        <div>
+          <h2>Next step</h2>
+          {b.shoot_date && <span>{countdown(b.shoot_date)}</span>}
         </div>
+        <Text multi value={b.next_step} placeholder="The one biggest thing" aria-label="Next step" onSave={(v) => setField('next_step', v)} />
       </section>
 
-      <section>
-        <h2 className="bd-h2">To do <span>{open} open</span></h2>
-        <ul className="bd-list">
-          {todos.map((t, i) => (
-            <li key={t.id} className="bd-todo">
-              <input type="checkbox" checked={t.done} aria-label="Done" onChange={(e) => patchTodo(t.id, { done: e.target.checked })} />
-              <Text className={t.done ? 'bd-done' : ''} value={t.text} aria-label="To do" onSave={(v) => patchTodo(t.id, { text: v })} />
-              <div className="bd-todo-meta">
-                <label>Due<input type="date" value={t.due_on ?? ''} onChange={(e) => patchTodo(t.id, { due_on: e.target.value || null })} /></label>
-                <label>Remind<input type="date" value={t.remind_on ?? ''} onChange={(e) => patchTodo(t.id, { remind_on: e.target.value || null })} /></label>
-                <button type="button" className="bd-x" aria-label="Move up" onClick={() => move(i, -1)}>↑</button>
-                <button type="button" className="bd-x" aria-label="Move down" onClick={() => move(i, 1)}>↓</button>
-                <Confirm label="Delete" onYes={() => { setTodos(todos.filter((x) => x.id !== t.id)); void run(A.deleteTodo(t.id)) }} />
-              </div>
-            </li>
-          ))}
-        </ul>
-        <div className="bd-row">
-          <input value={newTodo} onChange={(e) => setNewTodo(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addTodo()} placeholder="Add a to-do" />
-          <button onClick={addTodo} disabled={!newTodo.trim()}>Add</button>
-        </div>
-      </section>
-
-      <section>
-        <h2 className="bd-h2">The deal</h2>
-        <div className="bd-fields">
-          <label>Price<Text value={b.price_text} onSave={(v) => setField('price_text', v)} /></label>
-          <label>Payment
-            <select value={b.payment} className={b.payment === 'unknown' ? 'bd-warn' : ''} onChange={(e) => setField('payment', e.target.value as Board['payment'])}>
-              {PAYMENTS.map((p) => <option key={p} value={p}>{PAYMENT_LABEL[p]}</option>)}
-            </select>
-          </label>
-        </div>
-        <label className="bd-block">Included (one per line)
-          <Text multi value={b.included.join('\n')} onSave={(v) => setField('included', v.split('\n').map((s) => s.trim()).filter(Boolean))} />
-        </label>
-      </section>
-
-      <section>
-        <h2 className="bd-h2">Last discussed</h2>
-        <Text multi value={b.last_discussed} placeholder="What we covered on the last call" onSave={(v) => setField('last_discussed', v)} />
-        <h2 className="bd-h2">Our ideas</h2>
-        <Text multi value={b.ideas} placeholder="Shots, looks, songs" onSave={(v) => setField('ideas', v)} />
-      </section>
-
-      <section>
-        <h2 className="bd-h2">Inspo</h2>
-        <div className="bd-inspo">
-          {inspo.map((x) => (
-            <figure key={x.id}>
-              {x.kind === 'image' ? (
-                x.signed ? <Pic src={x.signed} alt={x.note || 'Inspo'} /> : <div className="bd-noimg">Image link expired. Reload.</div>
-              ) : (
-                <a className="bd-linkcard" href={x.url ?? '#'} target="_blank" rel="noopener noreferrer">{x.url ? new URL(x.url).hostname.replace('www.', '') : 'Link'} ↗</a>
+      <div className="bd-cols">
+        <div className="bd-stack">
+        <section className="bd-panel o-todo">
+          <h2>To do <span>{open} open</span></h2>
+          {todos.length > 0 && <p className="bd-progress"><span><i style={{ width: `${((todos.length - open) / todos.length) * 100}%` }} /></span><small>{todos.length - open}/{todos.length}</small></p>}
+          <ul className="bd-list">
+            {todos.map((t, i) => (
+              <li key={t.id} className="bd-todo">
+                <input type="checkbox" checked={t.done} aria-label="Done" onChange={(e) => patchTodo(t.id, { done: e.target.checked })} />
+                <Text className={t.done ? 'bd-done' : ''} value={t.text} aria-label="To do" onSave={(v) => patchTodo(t.id, { text: v })} />
+                {openTodo !== t.id && t.due_on && <span className="bd-when">Due {fmtDate(t.due_on).replace(/, \d{4}$/, '')}</span>}
+              {openTodo !== t.id && t.remind_on && <span className="bd-when">Remind {fmtDate(t.remind_on).replace(/, \d{4}$/, '')}</span>}
+              <button type="button" className="bd-x" aria-label="Dates and options" aria-expanded={openTodo === t.id} onClick={() => setOpenTodo(openTodo === t.id ? '' : t.id)}>•••</button>
+              {openTodo === t.id && (
+                <div className="bd-todo-meta">
+                  <label>Due<input type="date" value={t.due_on ?? ''} onChange={(e) => patchTodo(t.id, { due_on: e.target.value || null })} /></label>
+                  <label>Remind<input type="date" value={t.remind_on ?? ''} onChange={(e) => patchTodo(t.id, { remind_on: e.target.value || null })} /></label>
+                  <button type="button" className="bd-x" aria-label="Move up" onClick={() => move(i, -1)}>↑</button>
+                  <button type="button" className="bd-x" aria-label="Move down" onClick={() => move(i, 1)}>↓</button>
+                  <Confirm label="Delete" onYes={() => { setTodos(todos.filter((x) => x.id !== t.id)); void run(A.deleteTodo(t.id)) }} />
+                </div>
               )}
-              <Text value={x.note} placeholder="Note" onSave={(v) => { setInspo((l) => l.map((y) => y.id === x.id ? { ...y, note: v } : y)); void run(A.updateInspoNote(x.id, v)) }} />
-              <Confirm label="Delete" onYes={() => { setInspo(inspo.filter((y) => y.id !== x.id)); void run(A.deleteInspo(x.id)) }} />
-            </figure>
-          ))}
-        </div>
-        <div className="bd-row">
-          <input ref={fileRef} type="file" accept="image/*,.heic,.heif" multiple onChange={(e) => upload(e.target.files)} />
-          {busy && <span className="bd-meta">{busy}</span>}
-        </div>
-        <div className="bd-row">
-          <input value={iUrl} onChange={(e) => setIUrl(e.target.value)} placeholder="Paste an Instagram, Pinterest or YouTube link" />
-          <input value={iNote} onChange={(e) => setINote(e.target.value)} placeholder="Short note" />
-          <button onClick={addInspoLink} disabled={!iUrl.trim()}>Add link</button>
-        </div>
-      </section>
-
-      <section>
-        <h2 className="bd-h2">Links</h2>
-        <ul className="bd-list">
-          {links.map((l) => (
-            <li key={l.id}>
-              <a href={l.url} target="_blank" rel="noopener noreferrer">{l.label} ↗</a>
-              <Confirm label="Delete" onYes={() => { setLinks(links.filter((x) => x.id !== l.id)); void run(A.deleteLink(l.id)) }} />
             </li>
-          ))}
-        </ul>
-        <div className="bd-row">
-          <input value={lLabel} onChange={(e) => setLLabel(e.target.value)} placeholder="Label (Notion, Drive…)" />
-          <input value={lUrl} onChange={(e) => setLUrl(e.target.value)} placeholder="https://…" />
-          <button onClick={addLink} disabled={!lUrl.trim()}>Add</button>
+            ))}
+          </ul>
+          <div className="bd-row">
+            <input value={newTodo} onChange={(e) => setNewTodo(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addTodo()} placeholder="Add a to-do" />
+            <button onClick={addTodo} disabled={!newTodo.trim()}>Add</button>
+          </div>
+        </section>
+        <section className="bd-panel o-inspo">
+          <h2>Inspo</h2>
+          <div className="bd-inspo">
+            {inspo.map((x) => (
+              <figure key={x.id}>
+                {x.kind === 'image' ? (
+                  x.signed ? <Pic src={x.signed} alt={x.note || 'Inspo'} /> : <div className="bd-noimg">Image link expired. Reload.</div>
+                ) : (
+                  <a className="bd-linkcard" href={x.url ?? '#'} target="_blank" rel="noopener noreferrer">{x.url ? new URL(x.url).hostname.replace('www.', '') : 'Link'} ↗</a>
+                )}
+                <Text value={x.note} placeholder="Note" onSave={(v) => { setInspo((l) => l.map((y) => y.id === x.id ? { ...y, note: v } : y)); void run(A.updateInspoNote(x.id, v)) }} />
+                <Confirm label="Delete" onYes={() => { setInspo(inspo.filter((y) => y.id !== x.id)); void run(A.deleteInspo(x.id)) }} />
+              </figure>
+            ))}
+          </div>
+          <div className="bd-row">
+            <input ref={fileRef} type="file" accept="image/*,.heic,.heif" multiple onChange={(e) => upload(e.target.files)} />
+            {busy && <span className="bd-meta">{busy}</span>}
+          </div>
+          <div className="bd-row">
+            <input value={iUrl} onChange={(e) => setIUrl(e.target.value)} placeholder="Paste an Instagram, Pinterest or YouTube link" />
+            <input value={iNote} onChange={(e) => setINote(e.target.value)} placeholder="Short note" />
+            <button onClick={addInspoLink} disabled={!iUrl.trim()}>Add link</button>
+          </div>
+        </section>
+        <details className="bd-panel bd-fold o-notes" open={b.notes.length < 200 && b.notes.split('\n').length <= 3}>
+          <summary>Notes</summary>
+          <Text multi value={b.notes} onSave={(v) => setField('notes', v)} />
+        </details>
         </div>
-      </section>
-
-      <details className="bd-fold" open={b.notes.length < 200 && b.notes.split('\n').length <= 3}>
-        <summary className="bd-h2">Notes</summary>
-        <Text multi value={b.notes} onSave={(v) => setField('notes', v)} />
-      </details>
+        <div className="bd-stack">
+        <section className="bd-panel o-deal">
+          <h2>The deal</h2>
+          <div className="bd-fields">
+            <label>Price<Text value={b.price_text} onSave={(v) => setField('price_text', v)} /></label>
+            <label>Payment
+              <select value={b.payment} className={b.payment === 'unknown' ? 'bd-warn' : ''} onChange={(e) => setField('payment', e.target.value as Board['payment'])}>
+                {PAYMENTS.map((p) => <option key={p} value={p}>{PAYMENT_LABEL[p]}</option>)}
+              </select>
+            </label>
+          </div>
+          <label className="bd-block">Included (one per line)
+            <Text multi value={b.included.join('\n')} onSave={(v) => setField('included', v.split('\n').map((s) => s.trim()).filter(Boolean))} />
+          </label>
+        </section>
+        <section className="bd-panel o-dates">
+          <h2>Dates</h2>
+          <ul className="bd-list bd-timeline">
+            {ms.map((m) => (
+              <li key={m.id}>
+                <label className="bd-check"><input type="checkbox" checked={m.done} onChange={(e) => { setMs(ms.map((x) => x.id === m.id ? { ...x, done: e.target.checked } : x)); void run(A.updateMilestone(m.id, { done: e.target.checked })) }} />
+                  <span className={m.done ? 'bd-done' : ''}>{m.label}</span></label>
+                <span className="bd-meta">{fmtDate(m.on_date)}</span>
+                <Confirm label="Delete" onYes={() => { setMs(ms.filter((x) => x.id !== m.id)); void run(A.deleteMilestone(m.id)) }} />
+              </li>
+            ))}
+          </ul>
+          <div className="bd-row">
+            <input value={mLabel} onChange={(e) => setMLabel(e.target.value)} placeholder="Shoot, edit due, delivery…" />
+            <input type="date" value={mDate} onChange={(e) => setMDate(e.target.value)} />
+            <button onClick={addMs} disabled={!mLabel.trim() || !mDate}>Add</button>
+          </div>
+        </section>
+        <section className="bd-panel o-talk">
+          <h2>Last discussed</h2>
+          <Text multi value={b.last_discussed} placeholder="What we covered on the last call" onSave={(v) => setField('last_discussed', v)} />
+          <h2>Our ideas</h2>
+          <Text multi value={b.ideas} placeholder="Shots, looks, songs" onSave={(v) => setField('ideas', v)} />
+        </section>
+        <section className="bd-panel o-links">
+          <h2>Links</h2>
+          <ul className="bd-list">
+            {links.map((l) => (
+              <li key={l.id}>
+                <a href={l.url} target="_blank" rel="noopener noreferrer">{l.label} ↗</a>
+                <Confirm label="Delete" onYes={() => { setLinks(links.filter((x) => x.id !== l.id)); void run(A.deleteLink(l.id)) }} />
+              </li>
+            ))}
+          </ul>
+          <div className="bd-row">
+            <input value={lLabel} onChange={(e) => setLLabel(e.target.value)} placeholder="Label (Notion, Drive…)" />
+            <input value={lUrl} onChange={(e) => setLUrl(e.target.value)} placeholder="https://…" />
+            <button onClick={addLink} disabled={!lUrl.trim()}>Add</button>
+          </div>
+        </section>
+        </div>
+      </div>
 
       <footer className="bd-foot">
         <Confirm label="Delete this board" onYes={async () => { const r = await run(A.deleteBoard(b.id)); if (r) router.push('/boards') }} />
