@@ -42,3 +42,6 @@ yarn-error.log*
 
 # video masters (originals — never deployed)
 /_masters
+
+# private client data (never commit)
+/_private
