@@ -39,9 +39,16 @@ export default async function BoardsHome({ searchParams }: { searchParams: Promi
   for (const b of boards) groups[b.status].push(b)
 
   const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(m ?? '') ? m! : now.slice(0, 7)
+  // Finished boards keep their shoot day but drop their deadlines. A date that falls on
+  // the shoot day is folded into the shoot's line so it isn't listed twice.
+  const live = milestones.filter((x) => byId.has(x.board_id) && byId.get(x.board_id)!.status !== 'delivered')
+  const onShootDay = (x: (typeof live)[number]) => x.on_date === byId.get(x.board_id)!.shoot_date
   const events: CalEvent[] = [
-    ...boards.filter((b) => b.shoot_date).map((b) => ({ date: b.shoot_date!, label: `${b.client}: ${b.shoot_type || 'shoot'}`, href: `/boards/${b.id}`, kind: 'shoot' as const })),
-    ...milestones.filter((x) => byId.has(x.board_id)).map((x) => ({ date: x.on_date, label: `${byId.get(x.board_id)!.client}: ${x.label}`, href: `/boards/${x.board_id}`, kind: 'date' as const })),
+    ...boards.filter((b) => b.shoot_date).map((b) => {
+      const same = live.filter((x) => x.board_id === b.id && onShootDay(x)).map((x) => x.label)
+      return { date: b.shoot_date!, label: `${b.client}: ${[b.shoot_type || 'shoot', ...same].join(' · ')}`, href: `/boards/${b.id}`, kind: 'shoot' as const }
+    }),
+    ...live.filter((x) => !onShootDay(x)).map((x) => ({ date: x.on_date, label: `${byId.get(x.board_id)!.client}: ${x.label}`, href: `/boards/${x.board_id}`, kind: 'date' as const })),
     ...open.filter((t) => t.due_on || t.remind_on).map((t) => ({ date: (t.due_on ?? t.remind_on)!, label: t.text, href: t.board_id ? `/boards/${t.board_id}` : '/boards', kind: 'todo' as const })),
   ]
 
