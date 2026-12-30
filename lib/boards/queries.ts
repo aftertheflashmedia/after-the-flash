@@ -6,11 +6,16 @@ import type { Board, Inspo, LinkRow, Milestone, Todo } from './types'
 export async function listBoards() {
   const [b, t, m] = await Promise.all([
     db().from('boards').select('*').order('shoot_date', { ascending: true, nullsFirst: false }),
-    db().from('todos').select('*').eq('done', false).order('position'),
+    db().from('todos').select('*').order('position'),
     db().from('milestones').select('*').eq('done', false),
   ])
   if (b.error || t.error || m.error) throw new Error('Could not load boards')
   return { boards: b.data as Board[], todos: t.data as Todo[], milestones: m.data as Milestone[] }
+}
+
+export async function navBoards() {
+  const { data } = await db().from('boards').select('id, client, status').order('client')
+  return (data ?? []) as Pick<Board, 'id' | 'client' | 'status'>[]
 }
 
 export async function getBoard(id: string) {

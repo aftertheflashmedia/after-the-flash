@@ -268,7 +268,10 @@ export async function deleteInspo(id: string): Promise<Result> {
 export async function importBoardsJson(text: string): Promise<Result<{ added: number; skipped: number }>> {
   try {
     await requireAuth()
-    const parsed = JSON.parse(text)
+    // Tolerate extra words around the file, e.g. a whole chat message pasted in.
+    const key = text.indexOf('"boards"')
+    const json = key > -1 ? text.slice(text.lastIndexOf('{', key), text.lastIndexOf('}') + 1) : text
+    const parsed = JSON.parse(json)
     const list: SeedBoard[] = Array.isArray(parsed) ? parsed : parsed.boards
     if (!Array.isArray(list)) throw new Error('Expected a "boards" list')
     const r = await importSeed(list)
