@@ -9,6 +9,8 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Fixed
+- Boards count down to the next step's own date and label the shoot countdown as the shoot
+- Long locations and to-dos on a board wrap on phones instead of being cut off
 - Boards calendar no longer shows dates from finished boards, or lists a shoot twice on its own day
 - The team to-do form fits on phones and labels its date field
 

@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { isAuthed } from '@/lib/boards/session'
 import { listBoards, listPayments } from '@/lib/boards/queries'
-import { countdown, fmtDate, money, today } from '@/lib/boards/format'
+import { countdown, dateInText, dueLabel, fmtDate, money, today } from '@/lib/boards/format'
 import { PAYMENT_LABEL, STATUS_LABEL, STATUSES, type Board, type Status } from '@/lib/boards/types'
 import LoginForm from './LoginForm'
 import HomeTools from './HomeTools'
@@ -64,17 +64,18 @@ export default async function BoardsHome({ searchParams }: { searchParams: Promi
   const card = (b: Board) => {
     const mine = todos.filter((t) => t.board_id === b.id)
     const done = mine.filter((t) => t.done).length
+    const stepDue = dateInText(b.next_step)
     return (
       <Link key={b.id} href={`/boards/${b.id}`} className="bd-card" data-status={b.status}>
         <h3>{b.client}</h3>
         <p className="bd-meta">{b.shoot_type}</p>
         <p className="bd-chips">
           {b.edited_fields?.includes(`synced:${now}`) && <span className="new">Updated today</span>}
-          <span>{fmtDate(b.shoot_date)}</span>
-          {b.shoot_date && b.status !== 'delivered' && <span>{countdown(b.shoot_date)}</span>}
+          {b.shoot_date && <span>Shoot {fmtDate(b.shoot_date)} · {countdown(b.shoot_date).toLowerCase()}</span>}
+          {!b.shoot_date && <span>No shoot date</span>}
           {b.payment === 'unknown' && <span className="warn">{PAYMENT_LABEL.unknown}</span>}
         </p>
-        {b.next_step && <p className="bd-next">{b.next_step}</p>}
+        {b.next_step && <p className="bd-next">{b.next_step}{stepDue && <em className="bd-due">{dueLabel(stepDue)}</em>}</p>}
         {mine.length > 0 && (
           <p className="bd-progress">
             <span><i style={{ width: `${(done / mine.length) * 100}%` }} /></span>
