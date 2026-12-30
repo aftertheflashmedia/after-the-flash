@@ -8,6 +8,11 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- Private, password-protected `/boards` area: one board per client with next step, dates, to-dos with reminders, deal, inspo, links and notes
+- Supabase migration for boards, with row level security and a private image bucket
+- Analytics scripts moved into a component that skips `/boards`
+
 ---
 
 ## [0.3.0-beta.1] — 2026-06-01

@@ -1,15 +1,15 @@
-// Placeholder — import your database client here when you're ready.
-// Example with Supabase:
-//
-//   import { createClient } from '@supabase/supabase-js'
-//   export const db = createClient(
-//     process.env.NEXT_PUBLIC_SUPABASE_URL!,
-//     process.env.SUPABASE_SERVICE_ROLE_KEY!,
-//   )
-//
-// Example with Neon / Drizzle:
-//   import { drizzle } from 'drizzle-orm/neon-http'
-//   import { neon } from '@neondatabase/serverless'
-//   export const db = drizzle(neon(process.env.DATABASE_URL!))
+import 'server-only'
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 
-export {}
+// Server-only Supabase client using the service role key.
+// The browser never receives this key and never talks to the database.
+let client: SupabaseClient | null = null
+
+export function db(): SupabaseClient {
+  if (client) return client
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY
+  if (!url || !key) throw new Error('Supabase is not configured')
+  client = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } })
+  return client
+}
