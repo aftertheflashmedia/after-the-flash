@@ -7,6 +7,7 @@ import { revalidatePath } from 'next/cache'
 import { db } from '@/lib/db'
 import { clearSessionCookie, requireAuth, safeEqual, setSessionCookie } from '@/lib/boards/session'
 import { calendarEnabled, removeReminder, upsertReminder } from '@/lib/boards/calendar'
+import { markDeleted } from '@/lib/boards/sync'
 import { BUCKET, checkUrl, cleanPatch, importSeed, type SeedBoard } from '@/lib/boards/actions-core'
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string }
@@ -87,6 +88,8 @@ export async function deleteBoard(id: string): Promise<Result> {
     const { data } = await db().from('inspo').select('storage_path').eq('board_id', id).not('storage_path', 'is', null)
     const paths = (data ?? []).map((r) => r.storage_path as string)
     if (paths.length) await db().storage.from(BUCKET).remove(paths)
+    const { data: gone } = await db().from('boards').select('client, seed_key').eq('id', id).single()
+    if (gone) await markDeleted(gone.client, gone.seed_key)
     const { error } = await db().from('boards').delete().eq('id', id)
     if (error) throw error
     revalidatePath('/boards')

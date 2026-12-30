@@ -13,7 +13,8 @@ Private team area at `/boards` (not linked from the public site). All client dat
    - `BOARDS_PASSWORD` (type the team password yourself)
    - `BOARDS_SESSION_SECRET`
 5. **Local.** Put the same four in `.env.local` (gitignored).
-6. **First boards.** Sign in at `/boards`, press **Import boards**, paste the seed JSON. Importing twice is safe: existing boards are skipped, so edits are never overwritten.
+6. **Automatic updates.** Add `BOARDS_SYNC_TOKEN` (32+ random characters) to Vercel, and give the same value to the scheduled Claude task as a network secret for `aftertheflashmedia.vercel.app`: header `Authorization`, value `Bearer <token>`. See `docs/boards-sync.md`.
+7. **First boards (manual alternative).** Sign in at `/boards`, press **Import boards**, paste the seed JSON. Importing twice is safe: existing boards are skipped, so edits are never overwritten.
 
 ## How it is protected
 

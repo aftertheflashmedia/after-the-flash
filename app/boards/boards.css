@@ -83,6 +83,7 @@ details.bd-col .bd-card { margin-top: .6rem; }
 .bd-card h3 { font-size: 1.15rem; }
 .bd-chips { display: flex; flex-wrap: wrap; gap: .3rem; margin: .55rem 0 !important; }
 .bd-chips span { font-size: .72rem; background: var(--cream-2); border-radius: 99px; padding: .1rem .55rem; color: var(--ink-2); }
+.bd-chips span.new { background: var(--ink); color: var(--cream); }
 .bd-chips span.warn { background: var(--terra); color: var(--cream); }
 .bd-next { font-size: .88rem; }
 .bd-progress { display: flex; align-items: center; gap: .6rem; margin: .65rem 0 !important; }

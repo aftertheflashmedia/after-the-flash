@@ -58,6 +58,7 @@ export default async function BoardsHome() {
         <h3>{b.client}</h3>
         <p className="bd-meta">{b.shoot_type}</p>
         <p className="bd-chips">
+          {b.edited_fields?.includes(`synced:${now}`) && <span className="new">Updated today</span>}
           <span>{fmtDate(b.shoot_date)}</span>
           {b.shoot_date && b.status !== 'delivered' && <span>{countdown(b.shoot_date)}</span>}
           {b.payment === 'unknown' && <span className="warn">{PAYMENT_LABEL.unknown}</span>}

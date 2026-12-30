@@ -13,6 +13,7 @@ export type Board = {
   id: string; client: string; shoot_type: string; status: Status; shoot_date: string | null
   location: string; next_step: string; last_discussed: string; ideas: string
   price_text: string; payment: Payment; included: string[]; notes: string
+  edited_fields?: string[]
 }
 export type Todo = { id: string; board_id: string; text: string; done: boolean; position: number; due_on: string | null; remind_on: string | null }
 export type Milestone = { id: string; board_id: string; label: string; on_date: string; done: boolean }
