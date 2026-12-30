@@ -123,6 +123,8 @@ export default function BoardEditor(props: { board: Board; todos: Todo[]; links:
 
   const open = todos.filter((t) => !t.done).length
   const stepDue = dateInText(b.next_step)
+  const notion = links.find((l) => /^https:\/\/([\w-]+\.)*notion\.(com|so|site)\//.test(l.url))
+  const place = b.location && !/\b(home|house|tbd)\b/i.test(b.location) ? b.location : ''
   return (
     <article className="bd-board">
       <div className="bd-toast" aria-live="polite">{err ? <span className="bd-err">{err}</span> : saved ? <span>Saved</span> : null}</div>
@@ -133,11 +135,15 @@ export default function BoardEditor(props: { board: Board; todos: Todo[]; links:
           <select aria-label="Status" className="bd-pill" data-status={b.status} value={b.status} onChange={(e) => setField('status', e.target.value as Board['status'])}>
             {STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
           </select>
+          {notion && <a className="bd-jump" href={notion.url} target="_blank" rel="noopener noreferrer">Notion page ↗</a>}
         </div>
         <div className="bd-fields">
           <label>Shoot<Text value={b.shoot_type} onSave={(v) => setField('shoot_type', v)} /></label>
           <label>Shoot date{b.shoot_date ? ` · ${countdown(b.shoot_date).toLowerCase()}` : ''}<input type="date" value={b.shoot_date ?? ''} onChange={(e) => setField('shoot_date', e.target.value || null)} /></label>
-          <label className="bd-wide">Location<Text wrap value={b.location} onSave={(v) => setField('location', v)} /></label>
+          <div className="bd-wide bd-place">
+            <label>Location<Text wrap value={b.location} onSave={(v) => setField('location', v)} /></label>
+            {place && <a className="bd-jump" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}`} target="_blank" rel="noopener noreferrer">Map ↗</a>}
+          </div>
         </div>
       </header>
 

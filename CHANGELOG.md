@@ -8,6 +8,9 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- Each board has a Notion page button, a map link next to the location, and automatic updates can add inspo links
+
 ### Fixed
 - Boards count down to the next step's own date and label the shoot countdown as the shoot
 - Long locations and to-dos on a board wrap on phones instead of being cut off
