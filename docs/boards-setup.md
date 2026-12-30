@@ -22,3 +22,14 @@ Private team area at `/boards` (not linked from the public site). All client dat
 - 5 wrong tries from one IP locks that IP for 15 minutes. Many wrong tries across all IPs only slow sign-in down, so a stranger can't lock the team out. IPs are stored hashed.
 - The browser never gets the service key. Photos upload to a private bucket through one-time links and are shown with links that expire after an hour.
 - `noindex` headers and metadata on every `/boards` route. Analytics scripts are not loaded there.
+
+## Calendar reminders (optional)
+
+A to-do's **Remind** date creates a 9:00 AM event in a shared Google Calendar. Moving the date moves the event; ticking or deleting the to-do removes it.
+
+1. Run `supabase/migrations/0002_calendar.sql` in the SQL Editor.
+2. Google Cloud console: create a project, enable **Google Calendar API**, then **IAM & Admin → Service Accounts → Create**. Open it, **Keys → Add key → JSON**.
+3. In Google Calendar create a calendar (e.g. "Boards"). **Settings and sharing → Share with specific people**: add the service account email with **Make changes to events**. Also share it with the team.
+4. Copy the **Calendar ID** from that same settings page.
+5. Add to Vercel and `.env.local`: `GOOGLE_SERVICE_ACCOUNT_EMAIL`, `GOOGLE_SERVICE_ACCOUNT_KEY` (the `private_key` value from the JSON), `GOOGLE_CALENDAR_ID`. Redeploy.
+6. Each team member: in Google Calendar, open that calendar's **Settings → Event notifications** and turn on notifications so the phone buzzes.

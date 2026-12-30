@@ -6,6 +6,7 @@ import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { db } from '@/lib/db'
 import { clearSessionCookie, requireAuth, safeEqual, setSessionCookie } from '@/lib/boards/session'
+import { calendarEnabled, removeReminder, upsertReminder } from '@/lib/boards/calendar'
 import { BUCKET, checkUrl, cleanPatch, importSeed, type SeedBoard } from '@/lib/boards/actions-core'
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string }
@@ -79,6 +80,10 @@ export async function updateBoard(id: string, patch: Record<string, unknown>): P
 export async function deleteBoard(id: string): Promise<Result> {
   try {
     await requireAuth()
+    if (calendarEnabled()) {
+      const { data: ev } = await db().from('todos').select('calendar_event_id').eq('board_id', id).not('calendar_event_id', 'is', null)
+      await Promise.all((ev ?? []).map((r) => removeReminder(r.calendar_event_id as string).catch(() => {})))
+    }
     const { data } = await db().from('inspo').select('storage_path').eq('board_id', id).not('storage_path', 'is', null)
     const paths = (data ?? []).map((r) => r.storage_path as string)
     if (paths.length) await db().storage.from(BUCKET).remove(paths)
@@ -110,15 +115,35 @@ export async function updateTodo(id: string, patch: { text?: string; done?: bool
     if (patch.remind_on !== undefined) p.remind_on = patch.remind_on || null
     const { error } = await db().from('todos').update(p).eq('id', id)
     if (error) throw error
+    if (calendarEnabled() && ('remind_on' in p || 'done' in p || 'text' in p)) {
+      try { await syncReminder(id) } catch { return { ok: false, error: 'Saved, but the calendar did not update.' } }
+    }
     return { ok: true }
   } catch (e) { return fail(e) }
+}
+
+/** Keeps the Google Calendar reminder in step with a to-do's reminder date. */
+async function syncReminder(todoId: string) {
+  const { data: t } = await db().from('todos').select('id, text, done, remind_on, calendar_event_id, board_id').eq('id', todoId).single()
+  if (!t) return
+  if (t.remind_on && !t.done) {
+    const { data: b } = await db().from('boards').select('client').eq('id', t.board_id).single()
+    const base = process.env.BOARDS_BASE_URL || 'https://aftertheflashmedia.vercel.app'
+    const eventId = await upsertReminder({ eventId: t.calendar_event_id, date: t.remind_on, title: `${t.text} (${b?.client ?? 'board'})`, url: `${base}/boards/${t.board_id}` })
+    if (eventId !== t.calendar_event_id) await db().from('todos').update({ calendar_event_id: eventId }).eq('id', t.id)
+  } else if (t.calendar_event_id) {
+    await removeReminder(t.calendar_event_id)
+    await db().from('todos').update({ calendar_event_id: null }).eq('id', t.id)
+  }
 }
 
 export async function deleteTodo(id: string): Promise<Result> {
   try {
     await requireAuth()
+    const { data: t } = await db().from('todos').select('calendar_event_id').eq('id', id).single()
     const { error } = await db().from('todos').delete().eq('id', id)
     if (error) throw error
+    if (t?.calendar_event_id && calendarEnabled()) await removeReminder(t.calendar_event_id).catch(() => {})
     return { ok: true }
   } catch (e) { return fail(e) }
 }
