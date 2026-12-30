@@ -8,6 +8,10 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- Boards calendar no longer shows dates from finished boards, or lists a shoot twice on its own day
+- The team to-do form fits on phones and labels its date field
+
 ### Added
 - Each board has a Notion page button, a map link next to the location, and automatic updates can add inspo links
 
