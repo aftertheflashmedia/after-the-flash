@@ -9,6 +9,9 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Boards hub with calendar and team to-dos, a Money page for payments, and a Past shoots page
+
+### Added
 - Private, password-protected `/boards` area: one board per client with next step, dates, to-dos with reminders, deal, inspo, links and notes
 - Supabase migration for boards, with row level security and a private image bucket
 - Analytics scripts moved into a component that skips `/boards`

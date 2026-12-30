@@ -22,3 +22,4 @@ export function shortDate(d: string): { day: string; month: string } {
     month: date.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' }),
   }
 }
+export const money = (n: number) => n.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: n % 1 ? 2 : 0 })
