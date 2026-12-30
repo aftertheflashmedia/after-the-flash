@@ -24,6 +24,7 @@ export async function markDeleted(client: string, seedKey: string | null) {
 export type SyncBoard = SeedBoard & {
   id?: string; last_discussed?: string; ideas?: string
   dates?: { label: string; date: string }[]
+  inspo?: { url: string; note?: string }[]
 }
 
 export type SyncPayment = { client: string; amount: number; date: string; received?: boolean; note?: string }
@@ -49,19 +50,21 @@ export async function addPayments(list: SyncPayment[]) {
 }
 
 export async function snapshot() {
-  const [b, t, l, m] = await Promise.all([
+  const [b, t, l, m, i] = await Promise.all([
     db().from('boards').select('*'),
     db().from('todos').select('board_id, text, done, due_on, remind_on'),
     db().from('links').select('board_id, label, url'),
     db().from('milestones').select('board_id, label, on_date, done'),
+    db().from('inspo').select('board_id, url, note').eq('kind', 'link'),
   ])
-  if (b.error || t.error || l.error || m.error) throw new Error('Could not read boards')
+  if (b.error || t.error || l.error || m.error || i.error) throw new Error('Could not read boards')
   return (b.data ?? []).map(({ edited_fields, seed_key: _seed, client_visible: _cv, ...board }) => ({
     ...board,
     hand_edited: (edited_fields as string[]).filter((f) => !f.includes(':')),
     todos: (t.data ?? []).filter((x) => x.board_id === board.id),
     links: (l.data ?? []).filter((x) => x.board_id === board.id),
     dates: (m.data ?? []).filter((x) => x.board_id === board.id),
+    inspo: (i.data ?? []).filter((x) => x.board_id === board.id),
   }))
 }
 
@@ -105,10 +108,11 @@ export async function applySync(incoming: SyncBoard[]) {
 
       const isNew = result.added > 0 && !all?.some((b) => b.id === cur.id)
       const known = new Set<string>(cur.edited_fields ?? [])
-      const [t, l, m] = await Promise.all([
+      const [t, l, m, i] = await Promise.all([
         db().from('todos').select('text, position').eq('board_id', cur.id),
         db().from('links').select('url').eq('board_id', cur.id),
         db().from('milestones').select('label').eq('board_id', cur.id),
+        db().from('inspo').select('url').eq('board_id', cur.id),
       ])
 
       /** Returns the items not yet on the board and never synced before, and remembers all of them. */
@@ -131,7 +135,10 @@ export async function applySync(incoming: SyncBoard[]) {
       const dates = fresh('date', (inc.dates ?? []).filter((x) => x.label?.trim() && /^\d{4}-\d{2}-\d{2}$/.test(x.date)), (x) => x.label, (m.data ?? []).map((x) => x.label))
         .map((x) => ({ board_id: cur.id, label: x.label.trim(), on_date: x.date }))
 
-      for (const [table, rows] of [['todos', todos], ['links', links], ['milestones', dates]] as const) {
+      const inspo = fresh('inspo', (inc.inspo ?? []).flatMap((x) => { try { return [{ note: x.note?.trim() ?? '', url: checkUrl(x.url) }] } catch { return [] } }), (x) => x.url, (i.data ?? []).flatMap((x) => (x.url ? [x.url as string] : [])))
+        .map((x) => ({ board_id: cur.id, kind: 'link', url: x.url, note: x.note }))
+
+      for (const [table, rows] of [['todos', todos], ['links', links], ['milestones', dates], ['inspo', inspo]] as const) {
         if (!rows.length) continue
         const res = await db().from(table).insert(rows as never)
         if (res.error) throw res.error
