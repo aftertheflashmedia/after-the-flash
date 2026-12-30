@@ -1,7 +1,7 @@
 import 'server-only'
 import { db } from '@/lib/db'
 import { BUCKET } from './actions-core'
-import type { Board, Inspo, LinkRow, Milestone, Todo } from './types'
+import type { Board, Inspo, LinkRow, Milestone, Money, Todo } from './types'
 
 export async function listBoards() {
   const [b, t, m] = await Promise.all([
@@ -11,6 +11,13 @@ export async function listBoards() {
   ])
   if (b.error || t.error || m.error) throw new Error('Could not load boards')
   return { boards: b.data as Board[], todos: t.data as Todo[], milestones: m.data as Milestone[] }
+}
+
+/** Returns null until migration 0003 has been run. */
+export async function listPayments(): Promise<Money[] | null> {
+  const { data, error } = await db().from('payments').select('*').order('paid_on', { ascending: false })
+  if (error) return null
+  return (data ?? []).map((p) => ({ ...p, amount: Number(p.amount) })) as Money[]
 }
 
 export async function navBoards() {

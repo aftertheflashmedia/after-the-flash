@@ -1,5 +1,6 @@
+import { listPayments } from '@/lib/boards/queries'
 import { safeEqual } from '@/lib/boards/session'
-import { applySync, snapshot, type SyncBoard } from '@/lib/boards/sync'
+import { addPayments, applySync, snapshot, type SyncBoard, type SyncPayment } from '@/lib/boards/sync'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
@@ -18,7 +19,7 @@ const denied = () => Response.json({ error: 'Not allowed' }, { status: 401, head
 export async function GET(req: Request) {
   if (!allowed(req)) return denied()
   try {
-    return Response.json({ boards: await snapshot() }, { headers })
+    return Response.json({ boards: await snapshot(), payments: await listPayments() }, { headers })
   } catch {
     return Response.json({ error: 'Could not read boards' }, { status: 500, headers })
   }
@@ -27,11 +28,20 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   if (!allowed(req)) return denied()
   let list: SyncBoard[]
+  let payments: SyncPayment[]
   try {
-    list = (await req.json()).boards
-    if (!Array.isArray(list) || list.length > 100) throw new Error()
+    const body = await req.json()
+    list = body.boards ?? []
+    payments = body.payments ?? []
+    if (!Array.isArray(list) || !Array.isArray(payments) || list.length > 100 || payments.length > 500) throw new Error()
   } catch {
-    return Response.json({ error: 'Send { "boards": [ ... ] }' }, { status: 400, headers })
+    return Response.json({ error: 'Send { "boards": [ ... ], "payments": [ ... ] }' }, { status: 400, headers })
   }
-  return Response.json(await applySync(list), { headers })
+  const boards = await applySync(list)
+  if (!payments.length) return Response.json(boards, { headers })
+  try {
+    return Response.json({ ...boards, ...(await addPayments(payments)) }, { headers })
+  } catch {
+    return Response.json({ ...boards, error: 'Payments were not saved' }, { status: 500, headers })
+  }
 }

@@ -1,29 +1,32 @@
 import Link from 'next/link'
 import { isAuthed } from '@/lib/boards/session'
-import { listBoards } from '@/lib/boards/queries'
-import { countdown, fmtDate, shortDate, today } from '@/lib/boards/format'
+import { listBoards, listPayments } from '@/lib/boards/queries'
+import { countdown, fmtDate, money, today } from '@/lib/boards/format'
 import { PAYMENT_LABEL, STATUS_LABEL, STATUSES, type Board, type Status } from '@/lib/boards/types'
 import LoginForm from './LoginForm'
 import HomeTools from './HomeTools'
 import Shell from './Shell'
+import Calendar, { type CalEvent } from './Calendar'
+import TeamTodos from './TeamTodos'
 
 export const dynamic = 'force-dynamic'
 
-export default async function BoardsHome() {
+export default async function BoardsHome({ searchParams }: { searchParams: Promise<{ m?: string }> }) {
   if (!(await isAuthed())) return <LoginForm />
 
-  const { boards, todos, milestones } = await listBoards()
+  const [{ boards, todos, milestones }, payments, { m }] = await Promise.all([listBoards(), listPayments(), searchParams])
   const byId = new Map(boards.map((b) => [b.id, b]))
   const now = today()
   const open = todos.filter((t) => !t.done)
 
   const items = open
     .map((t) => {
-      const b = byId.get(t.board_id)
+      const b = byId.get(t.board_id ?? '')
       if (!b) return null
       const remind = t.remind_on && t.remind_on <= now
       const due = t.due_on && t.due_on <= now
-      return { t, b, rank: remind || due ? 0 : b.status === 'delivered' ? 2 : 1, tag: remind ? 'Reminder' : due ? 'Due' : '' }
+      if (b.status === 'delivered' && !remind && !due) return null
+      return { t, b, rank: remind || due ? 0 : 1, tag: remind ? 'Reminder' : due ? 'Due' : '' }
     })
     .filter((x): x is NonNullable<typeof x> => !!x)
     .sort((a, b) =>
@@ -32,22 +35,23 @@ export default async function BoardsHome() {
       a.t.position - b.t.position)
     .slice(0, 5)
 
-  // Upcoming shoots and dated milestones, soonest first.
-  const coming = [
-    ...boards.filter((b) => b.shoot_date && b.shoot_date >= now && b.status !== 'delivered')
-      .map((b) => ({ key: `s${b.id}`, date: b.shoot_date!, label: b.shoot_type || 'Shoot', b })),
-    ...milestones.filter((m) => !m.done && m.on_date >= now && byId.has(m.board_id))
-      .map((m) => ({ key: m.id, date: m.on_date, label: m.label, b: byId.get(m.board_id)! })),
-  ].sort((a, b) => a.date.localeCompare(b.date)).slice(0, 5)
-
   const groups: Record<Status, Board[]> = { lead: [], active: [], needs_check: [], delivered: [] }
   for (const b of boards) groups[b.status].push(b)
 
+  const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(m ?? '') ? m! : now.slice(0, 7)
+  const events: CalEvent[] = [
+    ...boards.filter((b) => b.shoot_date).map((b) => ({ date: b.shoot_date!, label: `${b.client}: ${b.shoot_type || 'shoot'}`, href: `/boards/${b.id}`, kind: 'shoot' as const })),
+    ...milestones.filter((x) => byId.has(x.board_id)).map((x) => ({ date: x.on_date, label: `${byId.get(x.board_id)!.client}: ${x.label}`, href: `/boards/${x.board_id}`, kind: 'date' as const })),
+    ...open.filter((t) => t.due_on || t.remind_on).map((t) => ({ date: (t.due_on ?? t.remind_on)!, label: t.text, href: t.board_id ? `/boards/${t.board_id}` : '/boards', kind: 'todo' as const })),
+  ]
+
+  const got = (payments ?? []).filter((p) => p.received)
+  const sum = (list: { amount: number }[]) => list.reduce((n, p) => n + p.amount, 0)
   const stats = [
-    { label: 'Active', value: groups.active.length },
-    { label: 'Leads', value: groups.lead.length },
-    { label: 'Open to-dos', value: open.length },
-    { label: 'Check payment', value: boards.filter((b) => b.payment === 'unknown').length, warn: true },
+    { label: `Made in ${now.slice(0, 4)}`, value: payments ? money(sum(got.filter((p) => p.paid_on.startsWith(now.slice(0, 4))))) : '—', href: '/boards/money' },
+    { label: 'Owed to us', value: payments ? money(sum(payments.filter((p) => !p.received))) : '—', href: '/boards/money' },
+    { label: 'Active shoots', value: String(groups.active.length), href: '/boards#pipeline' },
+    { label: 'Past shoots', value: String(groups.delivered.length), href: '/boards/past' },
   ]
 
   const card = (b: Board) => {
@@ -81,15 +85,14 @@ export default async function BoardsHome() {
           <p className="bd-kicker">{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'America/Chicago' })}</p>
           <h1>The Collection</h1>
         </div>
+        <HomeTools />
       </header>
 
-      <HomeTools empty={boards.length === 0} />
-
-      <dl className="bd-stats">
+      <div className="bd-stats">
         {stats.map((s) => (
-          <div key={s.label} className={s.warn && s.value ? 'warn' : ''}><dt>{s.label}</dt><dd>{s.value}</dd></div>
+          <Link key={s.label} href={s.href}><span>{s.label}</span><b>{s.value}</b></Link>
         ))}
-      </dl>
+      </div>
 
       <div className="bd-duo">
         <section className="bd-panel">
@@ -107,41 +110,20 @@ export default async function BoardsHome() {
             </ol>
           )}
         </section>
-        <section className="bd-panel">
-          <h2>Coming up</h2>
-          {coming.length === 0 ? <p className="bd-empty">No dates ahead.</p> : (
-            <ul className="bd-agenda">
-              {coming.map((c) => {
-                const d = shortDate(c.date)
-                return (
-                  <li key={c.key}>
-                    <Link href={`/boards/${c.b.id}`}>
-                      <time dateTime={c.date}><b>{d.day}</b>{d.month}</time>
-                      <span>{c.b.client}<small>{c.label} · {countdown(c.date)}</small></span>
-                    </Link>
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-        </section>
+        <TeamTodos todos={open.filter((t) => !t.board_id)} />
       </div>
 
-      <div className="bd-pipeline">
-        {STATUSES.map((s) => (
-          s === 'delivered' ? (
-            <details key={s} className="bd-col">
-              <summary>{STATUS_LABEL[s]} <span>{groups[s].length}</span></summary>
-              {groups[s].map(card)}
-            </details>
-          ) : (
-            <section key={s} className="bd-col">
-              <h2>{STATUS_LABEL[s]} <span>{groups[s].length}</span></h2>
-              {groups[s].length ? groups[s].map(card) : <p className="bd-empty">None</p>}
-            </section>
-          )
+      <Calendar month={month} today={now} events={events} />
+
+      <div className="bd-pipeline" id="pipeline">
+        {STATUSES.filter((s) => s !== 'delivered').map((s) => (
+          <section key={s} className="bd-col">
+            <h2>{STATUS_LABEL[s]} <span>{groups[s].length}</span></h2>
+            {groups[s].length ? groups[s].map(card) : <p className="bd-empty">None</p>}
+          </section>
         ))}
       </div>
+      <p className="bd-more"><Link href="/boards/past">See past shoots ({groups.delivered.length}) →</Link></p>
     </Shell>
   )
 }

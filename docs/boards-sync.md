@@ -11,7 +11,9 @@ In a Claude cloud session the header is added by a network secret, so send reque
 - `POST {"boards":[{ "id?", "client", "type", "status", "date", "location", "next_step", "last_discussed", "ideas", "price_text", "payment_status", "included":[], "todos":[{"text","done"}], "dates":[{"label","date"}], "links":[{"label","url"}], "notes" }]}`
   - `status`: lead, active, needs_check, delivered. `payment_status`: not_invoiced, unpaid, partly_paid, paid, unknown. Dates are `YYYY-MM-DD`.
 
-Hand-edited fields are never overwritten. Lists are only added to. Deleted items and boards do not come back.
+- `POST` also takes `"payments":[{"client","amount","date","received","note"}]`; repeats are skipped.
+
+A delivered board is never moved back by an update. Hand-edited fields are never overwritten. Lists are only added to. Deleted items and boards do not come back.
 
 ## How to run an update
 

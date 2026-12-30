@@ -15,7 +15,7 @@ export type Board = {
   price_text: string; payment: Payment; included: string[]; notes: string
   edited_fields?: string[]
 }
-export type Todo = { id: string; board_id: string; text: string; done: boolean; position: number; due_on: string | null; remind_on: string | null }
+export type Todo = { id: string; board_id: string | null; text: string; done: boolean; position: number; due_on: string | null; remind_on: string | null }
 export type Milestone = { id: string; board_id: string; label: string; on_date: string; done: boolean }
 export type LinkRow = { id: string; board_id: string; label: string; url: string; position: number }
 export type Inspo = { id: string; board_id: string; kind: 'image' | 'link'; storage_path: string | null; url: string | null; note: string; signed?: string }
@@ -25,3 +25,4 @@ export const BOARD_FIELDS = [
   'client', 'shoot_type', 'status', 'shoot_date', 'location', 'next_step', 'last_discussed',
   'ideas', 'price_text', 'payment', 'included', 'notes',
 ] as const
+export type Money = { id: string; board_id: string | null; client: string; note: string; amount: number; paid_on: string; received: boolean }

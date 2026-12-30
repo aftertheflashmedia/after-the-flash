@@ -14,7 +14,11 @@ export default function Shell({ boards, current, children }: { boards: Nav[]; cu
           <span>Boards</span>
         </Link>
         <nav aria-label="Boards">
-          <Link href="/boards" className={current ? '' : 'on'}>Overview</Link>
+          <div className="bd-pages">
+            {[['/boards', 'Hub', ''], ['/boards/money', 'Money', 'money'], ['/boards/past', 'Past shoots', 'past']].map(([href, label, key]) => (
+              <Link key={href} href={href} className={(current ?? '') === key ? 'on' : ''}>{label}</Link>
+            ))}
+          </div>
           {STATUSES.filter((s) => s !== 'delivered').map((s) => {
             const list = boards.filter((b) => b.status === s)
             if (!list.length) return null

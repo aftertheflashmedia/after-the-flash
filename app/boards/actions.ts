@@ -8,7 +8,7 @@ import { db } from '@/lib/db'
 import { clearSessionCookie, requireAuth, safeEqual, setSessionCookie } from '@/lib/boards/session'
 import { calendarEnabled, removeReminder, upsertReminder } from '@/lib/boards/calendar'
 import { markDeleted } from '@/lib/boards/sync'
-import { BUCKET, checkUrl, cleanPatch, importSeed, type SeedBoard } from '@/lib/boards/actions-core'
+import { BUCKET, checkUrl, cleanPatch } from '@/lib/boards/actions-core'
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string }
 const fail = (e: unknown): { ok: false; error: string } => ({ ok: false, error: e instanceof Error ? e.message : 'Something went wrong' })
@@ -98,12 +98,13 @@ export async function deleteBoard(id: string): Promise<Result> {
 }
 
 // ---------- to-dos ----------
-export async function addTodo(boardId: string, text: string, position: number): Promise<Result<{ id: string }>> {
+export async function addTodo(boardId: string | null, text: string, position: number, due_on: string | null = null, remind_on: string | null = null): Promise<Result<{ id: string }>> {
   try {
     await requireAuth()
     if (!text.trim()) throw new Error('Write something first')
-    const { data, error } = await db().from('todos').insert({ board_id: boardId, text: text.trim(), position }).select('id').single()
-    if (error) throw error
+    const { data, error } = await db().from('todos').insert({ board_id: boardId, text: text.trim(), position, due_on: due_on || null, remind_on: remind_on || null }).select('id').single()
+    if (error) throw new Error(boardId ? 'Could not add it' : 'Team to-dos need the one-time database step first')
+    if (remind_on && calendarEnabled()) await syncReminder(data.id).catch(() => {})
     return { ok: true, id: data.id }
   } catch (e) { return fail(e) }
 }
@@ -130,9 +131,9 @@ async function syncReminder(todoId: string) {
   const { data: t } = await db().from('todos').select('id, text, done, remind_on, calendar_event_id, board_id').eq('id', todoId).single()
   if (!t) return
   if (t.remind_on && !t.done) {
-    const { data: b } = await db().from('boards').select('client').eq('id', t.board_id).single()
+    const b = t.board_id ? (await db().from('boards').select('client').eq('id', t.board_id).single()).data : null
     const base = process.env.BOARDS_BASE_URL || 'https://aftertheflashmedia.vercel.app'
-    const eventId = await upsertReminder({ eventId: t.calendar_event_id, date: t.remind_on, title: `${t.text} (${b?.client ?? 'board'})`, url: `${base}/boards/${t.board_id}` })
+    const eventId = await upsertReminder({ eventId: t.calendar_event_id, date: t.remind_on, title: `${t.text} (${b?.client ?? 'Team'})`, url: t.board_id ? `${base}/boards/${t.board_id}` : `${base}/boards` })
     if (eventId !== t.calendar_event_id) await db().from('todos').update({ calendar_event_id: eventId }).eq('id', t.id)
   } else if (t.calendar_event_id) {
     await removeReminder(t.calendar_event_id)
@@ -267,18 +268,33 @@ export async function deleteInspo(id: string): Promise<Result> {
   } catch (e) { return fail(e) }
 }
 
-// ---------- import ----------
-export async function importBoardsJson(text: string): Promise<Result<{ added: number; skipped: number }>> {
+// ---------- money ----------
+export async function addPayment(p: { boardId: string; amount: number; date: string; received: boolean; note: string }): Promise<Result> {
   try {
     await requireAuth()
-    // Tolerate extra words around the file, e.g. a whole chat message pasted in.
-    const key = text.indexOf('"boards"')
-    const json = key > -1 ? text.slice(text.lastIndexOf('{', key), text.lastIndexOf('}') + 1) : text
-    const parsed = JSON.parse(json)
-    const list: SeedBoard[] = Array.isArray(parsed) ? parsed : parsed.boards
-    if (!Array.isArray(list)) throw new Error('Expected a "boards" list')
-    const r = await importSeed(list)
-    revalidatePath('/boards')
-    return { ok: true, ...r }
-  } catch (e) { return fail(e instanceof SyntaxError ? new Error('That is not valid JSON') : e) }
+    if (!(p.amount > 0) || !p.date) throw new Error('Add an amount and a date')
+    const { data: b } = await db().from('boards').select('client').eq('id', p.boardId).single()
+    if (!b) throw new Error('Pick a client')
+    const { error } = await db().from('payments').insert({ board_id: p.boardId, client: b.client, amount: p.amount, paid_on: p.date, received: !!p.received, note: p.note })
+    if (error) throw new Error('Could not save the payment')
+    return { ok: true }
+  } catch (e) { return fail(e) }
+}
+
+export async function markReceived(id: string, date: string): Promise<Result> {
+  try {
+    await requireAuth()
+    const { error } = await db().from('payments').update({ received: true, paid_on: date }).eq('id', id)
+    if (error) throw new Error('Could not save')
+    return { ok: true }
+  } catch (e) { return fail(e) }
+}
+
+export async function deletePayment(id: string): Promise<Result> {
+  try {
+    await requireAuth()
+    const { error } = await db().from('payments').delete().eq('id', id)
+    if (error) throw new Error('Could not delete')
+    return { ok: true }
+  } catch (e) { return fail(e) }
 }

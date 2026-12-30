@@ -26,6 +26,28 @@ export type SyncBoard = SeedBoard & {
   dates?: { label: string; date: string }[]
 }
 
+export type SyncPayment = { client: string; amount: number; date: string; received?: boolean; note?: string }
+
+/** Adds payments that are not already recorded. */
+export async function addPayments(list: SyncPayment[]) {
+  const result = { payments_added: 0, payments_skipped: 0 }
+  const [have, boards] = await Promise.all([db().from('payments').select('*'), db().from('boards').select('id, client')])
+  if (have.error || boards.error) throw new Error('Payments are not set up')
+  const key = (c: string, a: number, d: string, n: string) => `${norm(c)}|${Number(a)}|${d}|${norm(n)}`
+  const seenKeys = new Set((have.data ?? []).map((p) => key(p.client, p.amount, p.paid_on, p.note)))
+  for (const p of list) {
+    const note = p.note ?? ''
+    const k = key(p.client ?? '', p.amount, p.date, note)
+    if (!p.client?.trim() || !(Number(p.amount) > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(p.date) || seenKeys.has(k)) { result.payments_skipped++; continue }
+    const board = (boards.data ?? []).find((b) => norm(b.client) === norm(p.client))
+    const { error } = await db().from('payments').insert({ board_id: board?.id ?? null, client: p.client.trim(), amount: Number(p.amount), paid_on: p.date, received: p.received !== false, note })
+    if (error) throw new Error('Could not save payments')
+    seenKeys.add(k)
+    result.payments_added++
+  }
+  return result
+}
+
 export async function snapshot() {
   const [b, t, l, m] = await Promise.all([
     db().from('boards').select('*'),
@@ -73,7 +95,7 @@ export async function applySync(incoming: SyncBoard[]) {
         result.added++
       } else {
         const patch = Object.fromEntries(Object.entries(fields).filter(([k, v]) =>
-          k !== 'client' && !cur.edited_fields.includes(k) && JSON.stringify(cur[k]) !== JSON.stringify(v)))
+          k !== 'client' && !(k === 'status' && cur.status === 'delivered') && !cur.edited_fields.includes(k) && JSON.stringify(cur[k]) !== JSON.stringify(v)))
         if (Object.keys(patch).length) {
           const res = await db().from('boards').update(patch).eq('id', cur.id)
           if (res.error) throw res.error
