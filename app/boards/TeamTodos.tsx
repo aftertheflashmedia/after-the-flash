@@ -38,9 +38,9 @@ export default function TeamTodos({ todos }: { todos: Todo[] }) {
           </li>
         ))}
       </ul>
-      <div className="bd-row">
-        <input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} placeholder="Add a to-do for the team" aria-label="New team to-do" />
-        <input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label="Date" />
+      <div className="bd-row bd-team">
+        <input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} placeholder="Add a team to-do" aria-label="New team to-do" />
+        <label>Due<input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
         <button onClick={add} disabled={pending || !text.trim()}>Add</button>
       </div>
       {date && <label className="bd-inline"><input type="checkbox" checked={remind} onChange={(e) => setRemind(e.target.checked)} /> Remind us that day</label>}

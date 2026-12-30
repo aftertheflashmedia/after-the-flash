@@ -8,6 +8,10 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- Boards calendar no longer shows dates from finished boards, or lists a shoot twice on its own day
+- The team to-do form fits on phones and labels its date field
+
 ### Added
 - Boards hub with calendar and team to-dos, a Money page for payments, and a Past shoots page
 

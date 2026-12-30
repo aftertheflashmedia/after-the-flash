@@ -32,6 +32,8 @@
 .bd label input, .bd label select { text-transform: none; letter-spacing: 0; font-size: .95rem; color: var(--ink); }
 .bd-row { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; margin-top: .75rem; }
 .bd .bd-row input, .bd .bd-actions input { flex: 1 1 150px; width: auto; border-color: var(--line); }
+.bd .bd-team > input { flex-basis: 100%; }
+.bd-team label { display: flex; align-items: center; gap: .5rem; flex: 1; font-size: .85rem; color: var(--ink-2); }
 .bd .bd-row input[type=file] { border-style: dashed; border-color: var(--line-2); padding: .6rem; }
 
 /* surfaces */
